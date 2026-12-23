@@ -373,7 +373,9 @@
           ctx.lineWidth = 0.8;
           ctx.strokeRect(cx, cy, cell, cell);
 
-          if (showNums && visitMap.has(key) && !(r === start[0] && c === start[1]) && !(r === end[0] && c === end[1])) {
+          const isStart = start && r === start[0] && c === start[1];
+          const isEnd = end && r === end[0] && c === end[1];
+          if (showNums && visitMap.has(key) && !isStart && !isEnd) {
             const stepIdx = visitMap.get(key);
             ctx.fillStyle = stepIdx > algo.visited.length * 0.5 ? "#ffffff" : "#0f172a";
             ctx.font = `bold ${Math.max(10, Math.floor(cell * 0.34))}px Consolas, monospace`;
@@ -425,6 +427,7 @@
 
       // 起點 S 與終點 E
       const drawBadge = (pt, label, bg) => {
+        if (!pt || pt.length < 2) return;
         const px = ox + (pt[1] + 0.5) * cell;
         const py = oy + (pt[0] + 0.5) * cell;
         ctx.beginPath();
@@ -450,9 +453,11 @@
 
       // 下方數據標籤盒
       const unit = getUnit();
+      const hasP = hasValidPath(algo);
       const plen = computePathLen(algo);
-      const vcnt = showFinal ? algo.visitedCount : shownVisited.length;
-      const boxText = `路徑長度：${plen} ${unit}   ｜   走訪格數：${vcnt} 格   ｜   ${cfg.badge}`;
+      const lenStr = hasP ? `${plen} ${unit}` : "無路徑";
+      const vcnt = showFinal ? (algo.visitedCount || algo.visited.length) : shownVisited.length;
+      const boxText = `路徑長度：${lenStr}   ｜   走訪格數：${vcnt} 格   ｜   ${cfg.badge}`;
       const pillY = oy + drawH + 18;
       const pillW = Math.min(drawW + 40, boxW - 10);
       const pillX = ox + drawW / 2 - pillW / 2;
@@ -490,8 +495,15 @@
       ctx.textBaseline = "alphabetic";
       ctx.fillText(title, W / 2, 46);
 
+      const bfsHasPath = hasValidPath(data.bfs);
+      const dfsHasPath = hasValidPath(data.dfs);
       const bfsLen = computePathLen(data.bfs);
       const dfsLen = computePathLen(data.dfs);
+
+      const bfsBadge = !bfsHasPath ? "無路徑 / 尚未載入" : "保證最短路徑 ✓";
+      const dfsBadge = !dfsHasPath
+        ? "無路徑 / 尚未載入"
+        : (!bfsHasPath ? "已找到路徑" : (dfsLen > bfsLen ? "不保證最短路徑" : "此例與最短相同"));
 
       drawMazePanel(ctx, 40, 96, 730, 585, data.bfs, {
         type: "bfs",
@@ -501,7 +513,7 @@
         pathLine: "#0284c7",
         pillBg: "#f0f9ff",
         pillFg: "#0369a1",
-        badge: "保證最短路徑 ✓",
+        badge: bfsBadge,
       });
 
       drawMazePanel(ctx, 830, 96, 730, 585, data.dfs, {
@@ -512,7 +524,7 @@
         pathLine: "#ea580c",
         pillBg: "#fff7ed",
         pillFg: "#c2410c",
-        badge: dfsLen > bfsLen ? "不保證最短路徑" : "此例與最短相同",
+        badge: dfsBadge,
       });
 
       // 底部圖例
@@ -602,18 +614,40 @@
       drawGroup(690, "總走訪格數（格）", bfsVis, dfsVis, "格");
     }
 
+    function hasValidPath(algo) {
+      return Boolean(algo && ((algo.path && algo.path.length > 0) || (algo.pathLength && algo.pathLength > 0)));
+    }
+
+    function stopPlay() {
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+        document.getElementById("playBtn").textContent = "▶ 播放同步走訪動畫";
+      }
+    }
+
     function renderSummary() {
       if (!data) return;
       const unit = getUnit();
+      const bfsHasPath = hasValidPath(data.bfs);
+      const dfsHasPath = hasValidPath(data.dfs);
       const bfsLen = computePathLen(data.bfs);
       const dfsLen = computePathLen(data.dfs);
-      const diff = dfsLen - bfsLen;
-      const diffTxt = diff > 0 ? `比 BFS 多繞了 ${diff} ${unit}` : (diff === 0 ? "與 BFS 等長" : `比 BFS 短 ${-diff} ${unit}`);
+      const bfsLenTxt = bfsHasPath ? `${bfsLen} ${unit}` : "無路徑";
+      const dfsLenTxt = dfsHasPath ? `${dfsLen} ${unit}` : "無路徑";
+
+      let diffTxt = "尚未完整載入兩者路徑";
+      if (bfsHasPath && dfsHasPath) {
+        const diff = dfsLen - bfsLen;
+        diffTxt = diff > 0 ? `比 BFS 多繞了 ${diff} ${unit}` : (diff === 0 ? "與 BFS 等長" : `比 BFS 短 ${-diff} ${unit}`);
+      } else if (!dfsHasPath) {
+        diffTxt = "無路徑 / 尚未載入";
+      }
 
       document.getElementById("statsRow").innerHTML = `
         <div class="stat-box bfs">
-          <div class="stat-label">BFS 路徑長度（保證最短）</div>
-          <div class="stat-val" style="color:var(--bfs);">${bfsLen} ${unit}</div>
+          <div class="stat-label">BFS 路徑長度（${bfsHasPath ? "保證最短" : "無路徑 / 尚未載入"}）</div>
+          <div class="stat-val" style="color:var(--bfs);">${bfsLenTxt}</div>
         </div>
         <div class="stat-box bfs">
           <div class="stat-label">BFS 走訪格數</div>
@@ -621,7 +655,7 @@
         </div>
         <div class="stat-box dfs">
           <div class="stat-label">DFS 路徑長度（${diffTxt}）</div>
-          <div class="stat-val" style="color:var(--dfs);">${dfsLen} ${unit}</div>
+          <div class="stat-val" style="color:var(--dfs);">${dfsLenTxt}</div>
         </div>
         <div class="stat-box dfs">
           <div class="stat-label">DFS 走訪格數</div>
@@ -629,8 +663,8 @@
         </div>
       `;
 
-      document.getElementById("tblBfsStats").innerHTML = `路徑長度：<strong>${bfsLen} ${unit}</strong> ／ 走訪格數：<strong>${data.bfs.visitedCount} 格</strong>`;
-      document.getElementById("tblDfsStats").innerHTML = `路徑長度：<strong>${dfsLen} ${unit}</strong> ／ 走訪格數：<strong>${data.dfs.visitedCount} 格</strong>`;
+      document.getElementById("tblBfsStats").innerHTML = `路徑長度：<strong>${bfsLenTxt}</strong> ／ 走訪格數：<strong>${data.bfs.visitedCount} 格</strong>`;
+      document.getElementById("tblDfsStats").innerHTML = `路徑長度：<strong>${dfsLenTxt}</strong> ／ 走訪格數：<strong>${data.dfs.visitedCount} 格</strong>`;
 
       const maxSteps = Math.max(data.bfs.visited.length, data.dfs.visited.length, 1);
       const slider = document.getElementById("stepSlider");
@@ -770,10 +804,14 @@
 
     function parseMapTxt(raw) {
       const cleaned = raw.replace(/^\uFEFF/, "").trim();
+      if (!cleaned) throw new Error("地圖檔案內容是空的。");
       if (cleaned.startsWith("{")) {
         const obj = JSON.parse(cleaned);
+        if (!Array.isArray(obj.grid) || !obj.grid.length) throw new Error("JSON 地圖缺少有效的 grid 陣列。");
         const grid = obj.grid.map(r => r.map(v => (v === 1 || v === "1" || v === "#" ? 1 : 0)));
-        return { rows: grid.length, cols: grid[0].length, grid, start: obj.start, end: obj.end };
+        const cols = Math.max(...grid.map(r => r.length));
+        grid.forEach(r => { while (r.length < cols) r.push(1); });
+        return { rows: grid.length, cols, grid, start: obj.start || null, end: obj.end || null };
       }
       const lines = cleaned.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("//"));
       let start = null, end = null, gridLines = [];
@@ -801,8 +839,24 @@
         if (ch === "S" || ch === "s" || ch === "2") { start = [r, c]; return 0; }
         if (ch === "E" || ch === "e" || ch === "G" || ch === "g" || ch === "3") { end = [r, c]; return 0; }
         return 0;
-      }));
-      return { rows: grid.length, cols: grid[0].length, grid, start, end };
+      })).filter(r => r.length > 0);
+
+      if (!grid.length) throw new Error("地圖中沒有有效的網格資料。");
+      const cols = Math.max(...grid.map(r => r.length));
+      grid.forEach(r => { while (r.length < cols) r.push(1); });
+
+      // 若未標記起終點，自動補上第一個與最後一個通路格作為防呆
+      if (!start || !end) {
+        const openCells = [];
+        for (let r = 0; r < grid.length; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (grid[r][c] === 0) openCells.push([r, c]);
+          }
+        }
+        if (!start && openCells.length) start = openCells[0];
+        if (!end && openCells.length) end = openCells[openCells.length - 1];
+      }
+      return { rows: grid.length, cols, grid, start, end };
     }
 
     function extractPoints(text) {
@@ -857,8 +911,14 @@
       return { bfs: res.BFS, dfs: res.DFS };
     }
 
+    function parseSingleAlgoTxt(raw, algoKey) {
+      const r = parseResultTxt(`[${algoKey}]\n${raw}`);
+      return algoKey === "BFS" ? r.bfs : r.dfs;
+    }
+
     function applyPastedText() {
       try {
+        stopPlay();
         const mTxt = document.getElementById("mapText").value.trim();
         const rTxt = document.getElementById("resText").value.trim();
         if (mTxt) {
@@ -881,15 +941,27 @@
         const file = e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = () => handler(reader.result);
+        reader.onload = () => {
+          try {
+            stopPlay();
+            handler(reader.result);
+          } catch (err) {
+            alert("讀取檔案失敗：" + err.message);
+          }
+        };
         reader.readAsText(file, "utf-8");
+        e.target.value = "";
       });
+    }
+
+    function emptyAlgo() {
+      return { visited: [], path: [], visitedCount: 0, pathLength: 0 };
     }
 
     bindFile("mapFileInput", (txt) => {
       document.getElementById("mapText").value = txt;
       const m = parseMapTxt(txt);
-      data = { ...(data || { bfs: { visited: [], path: [], visitedCount: 0, pathLength: 0 }, dfs: { visited: [], path: [], visitedCount: 0, pathLength: 0 } }), ...m };
+      data = { ...(data || { bfs: emptyAlgo(), dfs: emptyAlgo() }), ...m };
       currentStep = 999999;
       renderAll();
     });
@@ -901,20 +973,18 @@
       renderAll();
     });
     bindFile("bfsFileInput", (txt) => {
+      const bfsRes = parseSingleAlgoTxt(txt, "BFS");
+      data = { ...(data || { dfs: emptyAlgo() }), bfs: bfsRes, dfs: data?.dfs || emptyAlgo() };
       rawBfsBuf = txt;
-      const combined = `[BFS]\n${rawBfsBuf}\n[DFS]\n${rawDfsBuf}`;
-      document.getElementById("resText").value = combined;
-      const r = parseResultTxt(combined);
-      data = { ...(data || {}), bfs: r.bfs, dfs: rawDfsBuf ? r.dfs : (data?.dfs || r.dfs) };
+      document.getElementById("resText").value = rawDfsBuf ? `[BFS]\n${rawBfsBuf}\n[DFS]\n${rawDfsBuf}` : `[BFS]\n${rawBfsBuf}`;
       currentStep = 999999;
       renderAll();
     });
     bindFile("dfsFileInput", (txt) => {
+      const dfsRes = parseSingleAlgoTxt(txt, "DFS");
+      data = { ...(data || { bfs: emptyAlgo() }), bfs: data?.bfs || emptyAlgo(), dfs: dfsRes };
       rawDfsBuf = txt;
-      const combined = `[BFS]\n${rawBfsBuf}\n[DFS]\n${rawDfsBuf}`;
-      document.getElementById("resText").value = combined;
-      const r = parseResultTxt(combined);
-      data = { ...(data || {}), bfs: rawBfsBuf ? r.bfs : (data?.bfs || r.bfs), dfs: r.dfs };
+      document.getElementById("resText").value = rawBfsBuf ? `[BFS]\n${rawBfsBuf}\n[DFS]\n${rawDfsBuf}` : `[DFS]\n${rawDfsBuf}`;
       currentStep = 999999;
       renderAll();
     });
@@ -932,7 +1002,7 @@
       const firstScript = body.querySelector("script");
       const injected = document.createElement("script");
       injected.setAttribute("data-embedded-report", "true");
-      injected.textContent = "window.BFS_DFS_REPORT_DATA = " + JSON.stringify(data) + ";";
+      injected.textContent = "window.BFS_DFS_REPORT_DATA = " + JSON.stringify(data).replace(/</g, "\\u003c") + ";";
       body.insertBefore(injected, firstScript);
       const htmlStr = "<!DOCTYPE html>\n" + cloned.outerHTML;
       const blob = new Blob([htmlStr], { type: "text/html;charset=utf-8" });
