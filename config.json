@@ -1,0 +1,11 @@
+{
+  "map_python_script": "demo/demo_map.py",
+  "map_file": "demo/sample_map.txt",
+  "c_source_file": "demo/demo_bfs_dfs.c",
+  "c_executable": "demo/bfs_dfs.exe",
+  "result_file": "demo/sample_result.txt",
+  "output_dir": "output",
+  "length_mode": "steps",
+  "dpi": 300,
+  "title_prefix": "資料結構期末報告：BFS 與 DFS 迷宮路徑搜尋比較"
+}

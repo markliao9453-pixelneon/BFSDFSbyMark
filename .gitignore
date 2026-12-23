@@ -1,0 +1,7 @@
+# 編譯產物與本機輸出暫存
+*.exe
+*.out
+output/
+__pycache__/
+*.pyc
+.DS_Store
