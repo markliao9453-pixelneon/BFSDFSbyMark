@@ -21,23 +21,32 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 Point = Tuple[int, int]
 
-# 內建範例地圖與 C 程式 (demo/demo_bfs_dfs.c) 輸出結果，作為網路擷取失敗時的備援
-FALLBACK_SAMPLE_MAP = """15 15
-1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
-1 S 0 0 0 0 0 1 0 0 0 0 0 0 1
-1 0 1 1 1 1 0 1 0 1 1 1 1 0 1
-1 0 0 0 0 1 0 0 0 1 0 0 0 0 1
-1 1 1 1 0 1 1 1 0 1 0 1 1 0 1
-1 0 0 0 0 0 0 0 0 0 0 1 0 0 1
-1 0 1 1 1 1 0 1 1 1 0 1 0 1 1
-1 0 0 0 0 1 0 0 0 1 0 0 0 0 1
-1 1 1 1 0 1 1 1 0 1 1 1 1 0 1
-1 0 0 0 0 0 0 1 0 0 0 0 0 0 1
-1 0 1 1 1 1 0 1 1 1 0 1 1 0 1
-1 0 0 0 0 1 0 0 0 0 0 1 0 0 1
-1 1 1 1 0 1 1 1 0 1 1 1 0 1 1
-1 0 0 0 0 0 0 0 0 0 0 0 0 E 1
-1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+# 本組正式迷宮地圖（13x13，起點 S=(1,1)、終點 E=(11,11)）與 C 語言 BFS/DFS 輸出結果（直接內建寫死）
+HARDCODED_MAP_TXT = """13 13
+1 1 11 11
+1 1 1 1 1 1 1 1 1 1 1 1 1
+1 0 0 0 0 0 0 0 1 0 0 0 1
+1 0 1 1 1 1 1 0 1 0 1 0 1
+1 0 1 0 0 0 1 0 0 0 1 0 1
+1 0 1 0 1 0 1 1 1 0 1 0 1
+1 0 0 0 1 0 0 0 1 0 0 0 1
+1 1 1 0 1 1 1 0 1 1 1 0 1
+1 0 0 0 1 0 0 0 0 0 1 0 1
+1 0 1 1 1 0 1 1 1 0 1 0 1
+1 0 0 0 0 0 1 0 0 0 1 0 1
+1 0 1 1 1 1 1 0 1 1 1 0 1
+1 0 0 0 0 0 0 0 0 0 0 0 1
+1 1 1 1 1 1 1 1 1 1 1 1 1
+"""
+
+HARDCODED_RESULT_TXT = """BFS_VISITED: (1,1) (2,1) (1,2) (3,1) (1,3) (4,1) (1,4) (5,1) (1,5) (5,2) (1,6) (5,3) (1,7) (4,3) (6,3) (2,7) (3,3) (7,3) (3,7) (3,4) (7,2) (3,8) (3,5) (7,1) (3,9) (4,5) (8,1) (2,9) (4,9) (5,5) (9,1) (1,9) (5,9) (5,6) (10,1) (9,2) (1,10) (5,10) (5,7) (11,1) (9,3) (1,11) (5,11) (6,7) (11,2) (9,4) (2,11) (4,11) (6,11) (7,7) (11,3) (9,5) (3,11) (7,11) (7,6) (7,8) (11,4) (8,5) (8,11) (7,5) (7,9) (11,5) (9,11) (8,9) (11,6) (10,11) (9,9) (11,7) (11,11)
+BFS_PATH: (1,1) (1,2) (1,3) (1,4) (1,5) (1,6) (1,7) (2,7) (3,7) (3,8) (3,9) (4,9) (5,9) (5,10) (5,11) (6,11) (7,11) (8,11) (9,11) (10,11) (11,11)
+BFS_VISITED_COUNT: 69
+BFS_PATH_LENGTH: 20
+DFS_VISITED: (1,1) (2,1) (3,1) (4,1) (5,1) (5,2) (5,3) (4,3) (3,3) (3,4) (3,5) (4,5) (5,5) (5,6) (5,7) (6,7) (7,7) (7,6) (7,5) (8,5) (9,5) (9,4) (9,3) (9,2) (9,1) (8,1) (7,1) (7,2) (7,3) (6,3) (10,1) (11,1) (11,2) (11,3) (11,4) (11,5) (11,6) (11,7) (10,7) (9,7) (9,8) (9,9) (8,9) (7,9) (7,8) (11,8) (11,9) (11,10) (11,11)
+DFS_PATH: (1,1) (2,1) (3,1) (4,1) (5,1) (5,2) (5,3) (4,3) (3,3) (3,4) (3,5) (4,5) (5,5) (5,6) (5,7) (6,7) (7,7) (7,6) (7,5) (8,5) (9,5) (9,4) (9,3) (9,2) (9,1) (10,1) (11,1) (11,2) (11,3) (11,4) (11,5) (11,6) (11,7) (11,8) (11,9) (11,10) (11,11)
+DFS_VISITED_COUNT: 49
+DFS_PATH_LENGTH: 36
 """
 
 
@@ -664,47 +673,18 @@ class BrowserVisualizerApp:
         self.render_all()
 
     async def auto_load_demo(self) -> None:
-        """從同站 demo/ 目錄自動載入 C 程式範例地圖與結果，失敗時改用內建備援。"""
+        """立即載入內建寫死的本組正式 13x13 迷宮與 C 語言 BFS/DFS 搜尋結果。"""
         if self.map_data is not None:
             return
-        await self.load_demo_data()
+        self.load_hardcoded_data()
 
-    async def load_demo_data(self, _event: Any = None) -> None:
-        from pyodide.http import pyfetch
-
+    def load_hardcoded_data(self, _event: Any = None) -> None:
         self.stop_play()
-        map_txt: Optional[str] = None
-        res_txt: Optional[str] = None
-        source = "內建範例（demo_bfs_dfs.c 輸出）"
-
-        try:
-            resp_map = await pyfetch("./demo/sample_map.txt")
-            if resp_map.ok:
-                map_txt = await resp_map.string()
-        except Exception:
-            map_txt = None
-
-        try:
-            resp_res = await pyfetch("./demo/sample_result.txt")
-            if resp_res.ok:
-                res_txt = await resp_res.string()
-        except Exception:
-            res_txt = None
-
-        if not map_txt:
-            map_txt = FALLBACK_SAMPLE_MAP
-
-        self.map_data = parse_map_txt(map_txt)
-        if res_txt:
-            self.bfs, self.dfs = parse_result_txt(res_txt)
-        else:
-            self.bfs, self.dfs = solve_bfs_dfs_python(self.map_data)
-            res_txt = format_result_txt(self.bfs, self.dfs)
-            source = "內建範例（Python 備援試算）"
-
-        self._el("mapText").value = map_txt.strip()
-        self._el("resText").value = res_txt.strip()
-        self.data_source_label = source
+        self.map_data = parse_map_txt(HARDCODED_MAP_TXT)
+        self.bfs, self.dfs = parse_result_txt(HARDCODED_RESULT_TXT)
+        self._el("mapText").value = HARDCODED_MAP_TXT.strip()
+        self._el("resText").value = HARDCODED_RESULT_TXT.strip()
+        self.data_source_label = "本組正式資料（13×13 迷宮＋C 語言 BFS/DFS 輸出，已內建寫死）"
         self.current_step = self._max_steps()
         self.render_all()
 
@@ -761,8 +741,6 @@ class BrowserVisualizerApp:
             )
 
     def _bind_events(self) -> None:
-        import asyncio
-
         def on_click(elem_id: str, fn: Any) -> None:
             el = self._el(elem_id)
             if el:
@@ -770,7 +748,7 @@ class BrowserVisualizerApp:
 
         on_click("downloadMainBtn", lambda _e: self.download_main_canvas())
         on_click("downloadBarBtn", lambda _e: self.download_canvas("barCanvas", "03_metrics_comparison.png"))
-        on_click("loadDemoBtn", lambda _e: asyncio.ensure_future(self.load_demo_data()))
+        on_click("loadDemoBtn", lambda _e: self.load_hardcoded_data())
         on_click("runPySolverBtn", lambda _e: self.run_python_preview_solver())
         on_click("modePathBtn", lambda _e: self.set_view_mode("path"))
         on_click("modeDiffBtn", lambda _e: self.set_view_mode("diff"))

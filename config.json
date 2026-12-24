@@ -1,9 +1,9 @@
 {
   "map_python_script": "demo/demo_map.py",
-  "map_file": "demo/sample_map.txt",
+  "map_file": "map.txt",
   "c_source_file": "demo/demo_bfs_dfs.c",
   "c_executable": "demo/bfs_dfs.exe",
-  "result_file": "demo/sample_result.txt",
+  "result_file": "result.txt",
   "output_dir": "output",
   "length_mode": "steps",
   "dpi": 300,
