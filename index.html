@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>資料結構期末報告｜BFS 與 DFS 視覺化作圖與比較工具</title>
+  <title>資料結構期末報告｜BFS 與 DFS 迷宮視覺化（Python Pyodide 版）</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐍</text></svg>" />
   <style>
     :root {
       --bg: #f1f5f9;
@@ -15,6 +16,8 @@
       --bfs-soft: #e0f2fe;
       --dfs: #ea580c;
       --dfs-soft: #ffedd5;
+      --diff: #7c3aed;
+      --diff-soft: #ede9fe;
       --green: #10b981;
       --red: #ef4444;
     }
@@ -36,9 +39,54 @@
       justify-content: space-between;
       gap: 12px;
     }
-    header h1 { margin: 0; font-size: 21px; }
-    header p { margin: 4px 0 0; font-size: 13px; color: #cbd5e1; }
-    .container { max-width: 1320px; margin: 20px auto; padding: 0 18px 40px; }
+    header h1 {
+      margin: 0;
+      font-size: 21px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    header p { margin: 5px 0 0; font-size: 13px; color: #cbd5e1; }
+    .py-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(250, 204, 21, 0.2);
+      color: #fde047;
+      border: 1px solid rgba(250, 204, 21, 0.45);
+    }
+    .py-badge.ready {
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.5);
+    }
+    .py-badge.error {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.5);
+    }
+    .loading-banner {
+      max-width: 1320px;
+      margin: 16px auto 0;
+      padding: 14px 20px;
+      border-radius: 10px;
+      background: #fef9c3;
+      border: 1px solid #facc15;
+      color: #854d0e;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .loading-banner.error {
+      background: #fee2e2;
+      border-color: #f87171;
+      color: #991b1b;
+    }
+    .container { max-width: 1320px; margin: 18px auto; padding: 0 18px 40px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -72,11 +120,13 @@
     button.primary:hover { background: #0369a1; }
     button.accent { background: var(--dfs); color: #fff; border-color: var(--dfs); }
     button.accent:hover { background: #c2410c; }
+    button.py-btn { background: #0f766e; color: #fff; border-color: #0f766e; }
+    button.py-btn:hover { background: #115e59; }
     button.active { background: #0f172a; color: #fff; border-color: #0f172a; }
     .file-btn input { display: none; }
     .stats-row {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 12px;
       margin-bottom: 16px;
     }
@@ -87,6 +137,7 @@
     }
     .stat-box.bfs { background: var(--bfs-soft); border-color: var(--bfs); }
     .stat-box.dfs { background: var(--dfs-soft); border-color: var(--dfs); }
+    .stat-box.diff { background: var(--diff-soft); border-color: var(--diff); }
     .stat-label { font-size: 12.5px; color: var(--muted); font-weight: 700; }
     .stat-val { font-size: 22px; font-weight: 800; margin-top: 2px; }
     .canvas-wrap {
@@ -127,6 +178,16 @@
       border-radius: 8px;
       resize: vertical;
     }
+    pre.engine-info {
+      margin: 10px 0 0;
+      padding: 12px 14px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12.5px;
+      white-space: pre-wrap;
+    }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -144,37 +205,54 @@
     details summary { cursor: pointer; font-weight: 700; color: var(--bfs); }
     .badge {
       display: inline-block;
-      padding: 2px 8px;
+      padding: 2px 9px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
     }
     .badge-ok { background: #dcfce7; color: #166534; }
     .badge-warn { background: #ffedd5; color: #9a3412; }
+    .badge-info { background: #e0f2fe; color: #075985; }
+    .status-strip {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
   <header>
     <div>
-      <h1>BFS 與 DFS 迷宮路徑搜尋｜報告作圖與比較工具</h1>
-      <p>免安裝 Python 也能直接載入 .txt 檔（map.txt + result.txt），即時預覽並排路徑、走訪熱力圖、動畫並匯出高解析 PNG</p>
+      <h1>
+        BFS 與 DFS 迷宮路徑搜尋｜Python 視覺化比較系統
+        <span id="pyRuntimeBadge" class="py-badge">⏳ 正在載入 Python (Pyodide)...</span>
+      </h1>
+      <p>底層由瀏覽器內建 <strong>Python (Pyodide WebAssembly)</strong> 直接執行 <code>web_visualizer.py</code>：讀取 C 語言輸出的 .txt，繪製迷宮、BFS/DFS 路線、差異疊圖與走訪熱力圖</p>
     </div>
     <div class="btn-group">
-      <button class="primary" onclick="downloadCanvas('mainCanvas', '01_paths_side_by_side.png')">⬇ 下載並排路徑圖 PNG</button>
-      <button class="accent" onclick="downloadCanvas('barCanvas', '03_metrics_comparison.png')">⬇ 下載數據比較圖 PNG</button>
-      <button onclick="exportStandaloneHtml()">📤 匯出單檔分享版 HTML</button>
+      <button id="downloadMainBtn" class="primary">⬇ 下載目前視覺化圖 PNG</button>
+      <button id="downloadBarBtn" class="accent">⬇ 下載數據比較圖 PNG</button>
+      <button id="loadDemoBtn">⚡ 重新載入內建範例</button>
     </div>
   </header>
 
+  <div id="pyLoadingBanner" class="loading-banner">
+    🐍 正在初始化瀏覽器端 Python 直譯器（Pyodide WebAssembly）並載入 <code>web_visualizer.py</code>，首次開啟約需 2～5 秒，請稍候...
+  </div>
+
   <div class="container">
-    <!-- 載入 .txt 區塊 -->
+    <!-- 載入 .txt 與檢視模式區塊 -->
     <div class="card">
       <div class="toolbar">
         <div class="btn-group">
           <label class="file-btn">📂 載入地圖 map.txt<input type="file" id="mapFileInput" accept=".txt,.csv,.json" /></label>
-          <label class="file-btn">📂 載入合併結果 result.txt<input type="file" id="resFileInput" accept=".txt,.json" /></label>
+          <label class="file-btn">📂 載入 C 結果 result.txt<input type="file" id="resFileInput" accept=".txt,.json" /></label>
           <label class="file-btn">📂 單獨載入 BFS.txt<input type="file" id="bfsFileInput" accept=".txt" /></label>
           <label class="file-btn">📂 單獨載入 DFS.txt<input type="file" id="dfsFileInput" accept=".txt" /></label>
+          <button id="runPySolverBtn" class="py-btn" title="若尚未跑 C 程式，可先用 Python 依相同規則試算目前地圖">🐍 用 Python 試算目前地圖</button>
         </div>
         <div class="btn-group">
           <span style="font-size:13px;color:var(--muted);">長度計算：</span>
@@ -182,19 +260,24 @@
             <option value="steps">步數（節點數 - 1，推薦）</option>
             <option value="cells">格數（含起點與終點）</option>
           </select>
-          <button id="modePathBtn" class="active" onclick="setViewMode('path')">並排路徑圖</button>
-          <button id="modeHeatBtn" onclick="setViewMode('heatmap')">走訪順序熱力圖</button>
+          <button id="modePathBtn" class="active">並排路徑圖</button>
+          <button id="modeDiffBtn">路線差異疊圖</button>
+          <button id="modeHeatBtn">走訪順序熱力圖</button>
         </div>
       </div>
 
-      <div id="loadStatus" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;font-size:13px;">
-        <span id="statusMap" class="badge badge-warn">地圖 map.txt：尚未載入</span>
-        <span id="statusBfs" class="badge badge-warn">BFS 結果：尚未載入</span>
-        <span id="statusDfs" class="badge badge-warn">DFS 結果：尚未載入</span>
+      <div id="loadStatus" class="status-strip">
+        <span id="statusMap" class="badge badge-warn">地圖 map.txt：等待 Python 初始化...</span>
+        <span id="statusBfs" class="badge badge-warn">BFS 結果：等待 Python 初始化...</span>
+        <span id="statusDfs" class="badge badge-warn">DFS 結果：等待 Python 初始化...</span>
+        <span id="statusSource" class="badge badge-info">資料來源：初始化中</span>
       </div>
 
+      <!-- 規格書 A：Level 2 迷宮條件自動檢核 -->
+      <div id="level2CheckRow" class="status-strip"></div>
+
       <details style="margin-top:12px;">
-        <summary>📝 或直接手動貼上 map.txt 與 result.txt 內容並立即重繪</summary>
+        <summary>📝 或直接手動貼上 map.txt 與 C 語言輸出的 result.txt 內容</summary>
         <div class="input-grid">
           <div>
             <label style="font-weight:700;font-size:13px;">地圖內容（map.txt）</label>
@@ -206,24 +289,29 @@
           </div>
         </div>
         <div style="margin-top:10px;">
-          <button class="primary" onclick="applyPastedText()">▶ 套用貼上內容並重新作圖</button>
+          <button id="applyPasteBtn" class="primary">▶ 交由 Python 解析並重新繪圖</button>
         </div>
+      </details>
+
+      <details style="margin-top:8px;">
+        <summary>🐍 檢視底層 Python 執行引擎資訊（確認非純 JS）</summary>
+        <pre id="pyEngineInfo" class="engine-info">等待 Pyodide 載入完成...</pre>
       </details>
     </div>
 
-    <!-- 第 7 點：輸出結果卡片 -->
+    <!-- 主視覺化卡片（並排路徑 / 差異疊圖 / 熱力圖） -->
     <div class="card">
-      <h2 style="margin:0 0 12px;font-size:17px;">7. 輸出結果：兩者找到的路徑並排，附路徑長度和走訪格數</h2>
+      <h2 style="margin:0 0 12px;font-size:17px;">迷宮路徑視覺化與 BFS / DFS 差異比較（Python 繪製）</h2>
       <div class="stats-row" id="statsRow"></div>
       <div class="canvas-wrap">
         <canvas id="mainCanvas" width="1600" height="820"></canvas>
       </div>
       <div class="anim-bar">
-        <button id="playBtn" class="primary" onclick="togglePlay()">▶ 播放同步走訪動畫</button>
-        <button onclick="resetAnim(true)">⏭ 顯示完整結果</button>
-        <button onclick="resetAnim(false)">⏮ 回到第 0 步</button>
+        <button id="playBtn" class="primary">▶ 播放同步走訪動畫</button>
+        <button id="animEndBtn">⏭ 顯示完整結果</button>
+        <button id="animStartBtn">⏮ 回到第 0 步</button>
         <label>步驟：<strong id="stepLabel">-</strong></label>
-        <input type="range" id="stepSlider" min="0" max="100" value="100" oninput="onSliderChange(this.value)" />
+        <input type="range" id="stepSlider" min="0" max="100" value="100" />
         <label>速度：<select id="speedSel" style="padding:4px 8px;border-radius:6px;border:1px solid var(--border);">
           <option value="180">慢</option>
           <option value="80" selected>中</option>
@@ -240,9 +328,9 @@
       </div>
     </div>
 
-    <!-- 第 8 點：比較表 -->
+    <!-- 演算法比較總表 -->
     <div class="card">
-      <h2 style="margin:0 0 12px;font-size:17px;">8. 演算法比較總表（可直接截圖或複製到簡報）</h2>
+      <h2 style="margin:0 0 12px;font-size:17px;">演算法比較總表（可直接截圖或複製到簡報）</h2>
       <table>
         <thead>
           <tr>
@@ -292,732 +380,33 @@
     </div>
   </div>
 
+  <!-- 載入官方 Pyodide WebAssembly 執行環境，所有程式邏輯皆位於 web_visualizer.py -->
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.27.8/full/pyodide.js"></script>
   <script>
-    let data = window.BFS_DFS_REPORT_DATA || null;
-    let viewMode = "path"; // "path" | "heatmap"
-    let currentStep = 999999;
-    let playTimer = null;
-    let rawBfsBuf = "", rawDfsBuf = "";
-
-    function getUnit() {
-      return document.getElementById("lengthModeSel").value === "steps" ? "步" : "格";
-    }
-
-    function computePathLen(algo) {
-      const mode = document.getElementById("lengthModeSel").value;
-      if (algo.path && algo.path.length > 0) {
-        return mode === "steps" ? Math.max(0, algo.path.length - 1) : algo.path.length;
-      }
-      return algo.pathLength || 0;
-    }
-
-    function lerpColor(c1, c2, t) {
-      const r = Math.round(c1[0] + (c2[0] - c1[0]) * t);
-      const g = Math.round(c1[1] + (c2[1] - c1[1]) * t);
-      const b = Math.round(c1[2] + (c2[2] - c1[2]) * t);
-      return `rgb(${r},${g},${b})`;
-    }
-
-    function heatColor(algoType, ratio) {
-      const stops = algoType === "bfs"
-        ? [[224, 242, 254], [56, 189, 248], [3, 105, 161], [30, 58, 138]]
-        : [[254, 243, 199], [251, 191, 36], [234, 88, 12], [124, 45, 18]];
-      const scaled = Math.max(0, Math.min(1, ratio)) * (stops.length - 1);
-      const idx = Math.min(stops.length - 2, Math.floor(scaled));
-      return lerpColor(stops[idx], stops[idx + 1], scaled - idx);
-    }
-
-    function drawMazePanel(ctx, x0, y0, boxW, boxH, algo, cfg) {
-      const { rows, cols, grid, start, end } = data;
-      const cell = Math.floor(Math.min(boxW / cols, boxH / rows));
-      const drawW = cell * cols;
-      const drawH = cell * rows;
-      const ox = x0 + Math.floor((boxW - drawW) / 2);
-      const oy = y0 + Math.floor((boxH - drawH) / 2);
-
-      // 子標題
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 24px 'Microsoft JhengHei', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(cfg.title, ox + drawW / 2, oy - 22);
-
-      const maxSteps = Math.max(data.bfs.visited.length, data.dfs.visited.length, 1);
-      const showFinal = currentStep >= maxSteps;
-      const shownVisited = algo.visited.slice(0, Math.min(currentStep, algo.visited.length));
-      const visitMap = new Map();
-      shownVisited.forEach(([r, c], i) => visitMap.set(`${r},${c}`, i + 1));
-
-      const pathSet = new Set((showFinal ? algo.path : []).map(([r, c]) => `${r},${c}`));
-      const showNums = viewMode === "heatmap" && Math.max(rows, cols) <= 18;
-
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const cx = ox + c * cell;
-          const cy = oy + r * cell;
-          const key = `${r},${c}`;
-
-          if (grid[r][c] === 1) {
-            ctx.fillStyle = "#1e293b";
-          } else if (visitMap.has(key)) {
-            if (viewMode === "heatmap") {
-              const stepIdx = visitMap.get(key);
-              ctx.fillStyle = heatColor(cfg.type, stepIdx / Math.max(1, algo.visited.length));
-            } else {
-              ctx.fillStyle = pathSet.has(key) ? cfg.pathCell : cfg.visitedBg;
-            }
-          } else {
-            ctx.fillStyle = "#f8fafc";
-          }
-          ctx.fillRect(cx, cy, cell, cell);
-          ctx.strokeStyle = "#cbd5e1";
-          ctx.lineWidth = 0.8;
-          ctx.strokeRect(cx, cy, cell, cell);
-
-          const isStart = start && r === start[0] && c === start[1];
-          const isEnd = end && r === end[0] && c === end[1];
-          if (showNums && visitMap.has(key) && !isStart && !isEnd) {
-            const stepIdx = visitMap.get(key);
-            ctx.fillStyle = stepIdx > algo.visited.length * 0.5 ? "#ffffff" : "#0f172a";
-            ctx.font = `bold ${Math.max(10, Math.floor(cell * 0.34))}px Consolas, monospace`;
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText(String(stepIdx), cx + cell / 2, cy + cell / 2);
-          }
-        }
-      }
-
-      // 繪製最終路徑折線
-      if (showFinal && algo.path.length >= 2) {
-        ctx.save();
-        ctx.beginPath();
-        algo.path.forEach(([r, c], i) => {
-          const px = ox + (c + 0.5) * cell;
-          const py = oy + (r + 0.5) * cell;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        });
-        if (viewMode === "heatmap") {
-          ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = Math.max(5, cell * 0.22);
-          ctx.lineCap = "round";
-          ctx.lineJoin = "round";
-          ctx.stroke();
-          ctx.setLineDash([8, 6]);
-          ctx.strokeStyle = "#0f172a";
-          ctx.lineWidth = Math.max(2.5, cell * 0.11);
-          ctx.stroke();
-        } else {
-          ctx.strokeStyle = cfg.pathLine;
-          ctx.lineWidth = Math.max(3.5, cell * 0.16);
-          ctx.lineCap = "round";
-          ctx.lineJoin = "round";
-          ctx.stroke();
-        }
-        ctx.restore();
-      } else if (!showFinal && shownVisited.length > 0) {
-        const [cr, cc] = shownVisited[shownVisited.length - 1];
-        ctx.beginPath();
-        ctx.arc(ox + (cc + 0.5) * cell, oy + (cr + 0.5) * cell, cell * 0.34, 0, Math.PI * 2);
-        ctx.fillStyle = cfg.pathLine;
-        ctx.fill();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-
-      // 起點 S 與終點 E
-      const drawBadge = (pt, label, bg) => {
-        if (!pt || pt.length < 2) return;
-        const px = ox + (pt[1] + 0.5) * cell;
-        const py = oy + (pt[0] + 0.5) * cell;
-        ctx.beginPath();
-        ctx.arc(px, py, cell * 0.38, 0, Math.PI * 2);
-        ctx.fillStyle = bg;
-        ctx.fill();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-        ctx.fillStyle = "#ffffff";
-        ctx.font = `bold ${Math.max(12, Math.floor(cell * 0.45))}px sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(label, px, py + 1);
-      };
-      drawBadge(start, "S", "#10b981");
-      drawBadge(end, "E", "#ef4444");
-
-      // 外框
-      ctx.strokeStyle = "#334155";
-      ctx.lineWidth = 2.2;
-      ctx.strokeRect(ox, oy, drawW, drawH);
-
-      // 下方數據標籤盒
-      const unit = getUnit();
-      const hasP = hasValidPath(algo);
-      const plen = computePathLen(algo);
-      const lenStr = hasP ? `${plen} ${unit}` : "無路徑";
-      const vcnt = showFinal ? (algo.visitedCount || algo.visited.length) : shownVisited.length;
-      const boxText = `路徑長度：${lenStr}   ｜   走訪格數：${vcnt} 格   ｜   ${cfg.badge}`;
-      const pillY = oy + drawH + 18;
-      const pillW = Math.min(drawW + 40, boxW - 10);
-      const pillX = ox + drawW / 2 - pillW / 2;
-
-      ctx.fillStyle = cfg.pillBg;
-      ctx.strokeStyle = cfg.pathLine;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(pillX, pillY, pillW, 42, 10);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = cfg.pillFg;
-      ctx.font = "bold 17px 'Microsoft JhengHei', sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(boxText, ox + drawW / 2, pillY + 21);
-    }
-
-    function renderMainCanvas() {
-      if (!data) return;
-      const canvas = document.getElementById("mainCanvas");
-      const ctx = canvas.getContext("2d");
-      const W = canvas.width, H = canvas.height;
-
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, W, H);
-
-      const title = viewMode === "heatmap"
-        ? `BFS 與 DFS 走訪順序熱力圖（地圖大小：${data.rows} × ${data.cols}，色越深越晚走訪）`
-        : `BFS 與 DFS 迷宮路徑搜尋結果並排比較（地圖大小：${data.rows} × ${data.cols}）`;
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 28px 'Microsoft JhengHei', sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillText(title, W / 2, 46);
-
-      const bfsHasPath = hasValidPath(data.bfs);
-      const dfsHasPath = hasValidPath(data.dfs);
-      const bfsLen = computePathLen(data.bfs);
-      const dfsLen = computePathLen(data.dfs);
-
-      const bfsBadge = !bfsHasPath ? "無路徑 / 尚未載入" : "保證最短路徑 ✓";
-      const dfsBadge = !dfsHasPath
-        ? "無路徑 / 尚未載入"
-        : (!bfsHasPath ? "已找到路徑" : (dfsLen > bfsLen ? "不保證最短路徑" : "此例與最短相同"));
-
-      drawMazePanel(ctx, 40, 96, 730, 585, data.bfs, {
-        type: "bfs",
-        title: "BFS 廣度優先搜尋（佇列 Queue）",
-        visitedBg: "#bae6fd",
-        pathCell: "#7dd3fc",
-        pathLine: "#0284c7",
-        pillBg: "#f0f9ff",
-        pillFg: "#0369a1",
-        badge: bfsBadge,
-      });
-
-      drawMazePanel(ctx, 830, 96, 730, 585, data.dfs, {
-        type: "dfs",
-        title: "DFS 深度優先搜尋（堆疊 Stack）",
-        visitedBg: "#fed7aa",
-        pathCell: "#fdba74",
-        pathLine: "#ea580c",
-        pillBg: "#fff7ed",
-        pillFg: "#c2410c",
-        badge: dfsBadge,
-      });
-
-      // 底部圖例
-      const legendY = H - 36;
-      const items = [
-        { color: "#1e293b", label: "牆壁" },
-        { color: "#f8fafc", border: "#94a3b8", label: "未走訪通路" },
-        { color: "#bae6fd", border: "#0284c7", label: "BFS 走訪區" },
-        { color: "#fed7aa", border: "#ea580c", label: "DFS 走訪區" },
-        { color: "#10b981", label: "起點 (S)" },
-        { color: "#ef4444", label: "終點 (E)" },
-      ];
-      let lx = 260;
-      ctx.font = "bold 16px 'Microsoft JhengHei', sans-serif";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      for (const it of items) {
-        ctx.fillStyle = it.color;
-        ctx.fillRect(lx, legendY - 10, 20, 20);
-        ctx.strokeStyle = it.border || it.color;
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(lx, legendY - 10, 20, 20);
-        ctx.fillStyle = "#334155";
-        ctx.fillText(it.label, lx + 28, legendY);
-        lx += 180;
-      }
-    }
-
-    function renderBarCanvas() {
-      if (!data) return;
-      const canvas = document.getElementById("barCanvas");
-      const ctx = canvas.getContext("2d");
-      const W = canvas.width, H = canvas.height;
-      const unit = getUnit();
-      const bfsLen = computePathLen(data.bfs);
-      const dfsLen = computePathLen(data.dfs);
-      const bfsVis = data.bfs.visitedCount;
-      const dfsVis = data.dfs.visitedCount;
-
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, W, H);
-
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 25px 'Microsoft JhengHei', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("BFS 與 DFS 實測數據對比", W / 2, 42);
-
-      const drawGroup = (x0, title, v1, v2, u) => {
-        const gw = 520, gh = 260, gy = 110;
-        ctx.fillStyle = "#0f172a";
-        ctx.font = "bold 20px 'Microsoft JhengHei', sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(title, x0 + gw / 2, 86);
-
-        const maxV = Math.max(v1, v2, 1) * 1.25;
-        // 基準線
-        ctx.strokeStyle = "#cbd5e1";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(x0 + 40, gy + gh);
-        ctx.lineTo(x0 + gw - 40, gy + gh);
-        ctx.stroke();
-
-        const bars = [
-          { label: "BFS (廣度優先)", val: v1, color: "#0284c7", bx: x0 + 125 },
-          { label: "DFS (深度優先)", val: v2, color: "#ea580c", bx: x0 + 305 },
-        ];
-        for (const b of bars) {
-          const bh = (b.val / maxV) * gh;
-          const by = gy + gh - bh;
-          ctx.fillStyle = b.color;
-          ctx.beginPath();
-          ctx.roundRect(b.bx, by, 105, bh, [8, 8, 0, 0]);
-          ctx.fill();
-
-          ctx.fillStyle = "#0f172a";
-          ctx.font = "bold 22px 'Microsoft JhengHei', sans-serif";
-          ctx.fillText(`${b.val} ${u}`, b.bx + 52.5, by - 12);
-
-          ctx.fillStyle = "#334155";
-          ctx.font = "bold 17px 'Microsoft JhengHei', sans-serif";
-          ctx.fillText(b.label, b.bx + 52.5, gy + gh + 32);
-        }
-      };
-
-      drawGroup(70, `找到的路徑長度（${unit}）`, bfsLen, dfsLen, unit);
-      drawGroup(690, "總走訪格數（格）", bfsVis, dfsVis, "格");
-    }
-
-    function hasValidPath(algo) {
-      return Boolean(algo && ((algo.path && algo.path.length > 0) || (algo.pathLength && algo.pathLength > 0)));
-    }
-
-    function stopPlay() {
-      if (playTimer) {
-        clearInterval(playTimer);
-        playTimer = null;
-        document.getElementById("playBtn").textContent = "▶ 播放同步走訪動畫";
-      }
-    }
-
-    function renderSummary() {
-      if (!data) return;
-      const unit = getUnit();
-      const bfsHasPath = hasValidPath(data.bfs);
-      const dfsHasPath = hasValidPath(data.dfs);
-      const bfsLen = computePathLen(data.bfs);
-      const dfsLen = computePathLen(data.dfs);
-      const bfsLenTxt = bfsHasPath ? `${bfsLen} ${unit}` : "無路徑";
-      const dfsLenTxt = dfsHasPath ? `${dfsLen} ${unit}` : "無路徑";
-
-      let diffTxt = "尚未完整載入兩者路徑";
-      if (bfsHasPath && dfsHasPath) {
-        const diff = dfsLen - bfsLen;
-        diffTxt = diff > 0 ? `比 BFS 多繞了 ${diff} ${unit}` : (diff === 0 ? "與 BFS 等長" : `比 BFS 短 ${-diff} ${unit}`);
-      } else if (!dfsHasPath) {
-        diffTxt = "無路徑 / 尚未載入";
-      }
-
-      document.getElementById("statsRow").innerHTML = `
-        <div class="stat-box bfs">
-          <div class="stat-label">BFS 路徑長度（${bfsHasPath ? "保證最短" : "無路徑 / 尚未載入"}）</div>
-          <div class="stat-val" style="color:var(--bfs);">${bfsLenTxt}</div>
-        </div>
-        <div class="stat-box bfs">
-          <div class="stat-label">BFS 走訪格數</div>
-          <div class="stat-val" style="color:var(--bfs);">${data.bfs.visitedCount} 格</div>
-        </div>
-        <div class="stat-box dfs">
-          <div class="stat-label">DFS 路徑長度（${diffTxt}）</div>
-          <div class="stat-val" style="color:var(--dfs);">${dfsLenTxt}</div>
-        </div>
-        <div class="stat-box dfs">
-          <div class="stat-label">DFS 走訪格數</div>
-          <div class="stat-val" style="color:var(--dfs);">${data.dfs.visitedCount} 格</div>
-        </div>
-      `;
-
-      document.getElementById("tblBfsStats").innerHTML = `路徑長度：<strong>${bfsLenTxt}</strong> ／ 走訪格數：<strong>${data.bfs.visitedCount} 格</strong>`;
-      document.getElementById("tblDfsStats").innerHTML = `路徑長度：<strong>${dfsLenTxt}</strong> ／ 走訪格數：<strong>${data.dfs.visitedCount} 格</strong>`;
-
-      const maxSteps = Math.max(data.bfs.visited.length, data.dfs.visited.length, 1);
-      const slider = document.getElementById("stepSlider");
-      slider.max = maxSteps;
-      if (currentStep > maxSteps) currentStep = maxSteps;
-      slider.value = currentStep;
-      document.getElementById("stepLabel").textContent = `${currentStep} / ${maxSteps}`;
-    }
-
-    function updateStatusBadges() {
-      const hasMap = Boolean(data && data.grid && data.grid.length > 0);
-      const hasBfs = Boolean(data && data.bfs && (data.bfs.visited.length > 0 || data.bfs.path.length > 0));
-      const hasDfs = Boolean(data && data.dfs && (data.dfs.visited.length > 0 || data.dfs.path.length > 0));
-
-      const setBadge = (id, ok, okTxt, waitTxt) => {
-        const el = document.getElementById(id);
-        el.className = "badge " + (ok ? "badge-ok" : "badge-warn");
-        el.textContent = ok ? okTxt : waitTxt;
-      };
-      setBadge("statusMap", hasMap, hasMap ? `地圖 map.txt：已載入 (${data.rows}×${data.cols}) ✓` : "", "地圖 map.txt：尚未載入");
-      setBadge("statusBfs", hasBfs, hasBfs ? `BFS 結果：已載入 (${data.bfs.visitedCount} 格) ✓` : "", "BFS 結果：尚未載入");
-      setBadge("statusDfs", hasDfs, hasDfs ? `DFS 結果：已載入 (${data.dfs.visitedCount} 格) ✓` : "", "DFS 結果：尚未載入");
-    }
-
-    function drawEmptyCanvas(canvasId, mainMsg, subMsg) {
-      const canvas = document.getElementById(canvasId);
-      const ctx = canvas.getContext("2d");
-      const W = canvas.width, H = canvas.height;
-      ctx.fillStyle = "#f8fafc";
-      ctx.fillRect(0, 0, W, H);
-      ctx.save();
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = 3;
-      ctx.setLineDash([12, 8]);
-      ctx.strokeRect(28, 28, W - 56, H - 56);
-      ctx.restore();
-      ctx.fillStyle = "#334155";
-      ctx.font = "bold 28px 'Microsoft JhengHei', sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(mainMsg, W / 2, H / 2 - 22);
-      ctx.fillStyle = "#64748b";
-      ctx.font = "19px 'Microsoft JhengHei', sans-serif";
-      ctx.fillText(subMsg, W / 2, H / 2 + 24);
-    }
-
-    function renderAll() {
-      updateStatusBadges();
-      if (!data || !data.grid || !data.grid.length) {
-        document.getElementById("statsRow").innerHTML = "";
-        document.getElementById("tblBfsStats").textContent = "尚未載入資料";
-        document.getElementById("tblDfsStats").textContent = "尚未載入資料";
-        document.getElementById("stepLabel").textContent = "-";
-        drawEmptyCanvas(
-          "mainCanvas",
-          "尚未載入地圖與搜尋結果",
-          "請點上方「📂 載入地圖 map.txt」與「📂 載入合併結果 result.txt（或分別載入 BFS.txt / DFS.txt）」"
-        );
-        drawEmptyCanvas(
-          "barCanvas",
-          "載入資料後將自動產生量化對比長條圖",
-          "會自動計算並比較 BFS 與 DFS 的路徑長度與走訪格數"
-        );
-        return;
-      }
-      if (!data.bfs) data.bfs = { visited: [], path: [], visitedCount: 0, pathLength: 0 };
-      if (!data.dfs) data.dfs = { visited: [], path: [], visitedCount: 0, pathLength: 0 };
-      renderSummary();
-      renderMainCanvas();
-      renderBarCanvas();
-    }
-
-    function setViewMode(mode) {
-      viewMode = mode;
-      document.getElementById("modePathBtn").classList.toggle("active", mode === "path");
-      document.getElementById("modeHeatBtn").classList.toggle("active", mode === "heatmap");
-      renderMainCanvas();
-    }
-
-    function togglePlay() {
-      if (!data) return;
-      const maxSteps = Math.max(data.bfs.visited.length, data.dfs.visited.length, 1);
-      if (playTimer) {
-        clearInterval(playTimer);
-        playTimer = null;
-        document.getElementById("playBtn").textContent = "▶ 播放同步走訪動畫";
-        return;
-      }
-      if (currentStep >= maxSteps) currentStep = 0;
-      document.getElementById("playBtn").textContent = "⏸ 暫停動畫";
-      const speed = Number(document.getElementById("speedSel").value);
-      playTimer = setInterval(() => {
-        currentStep++;
-        if (currentStep >= maxSteps) {
-          currentStep = maxSteps;
-          clearInterval(playTimer);
-          playTimer = null;
-          document.getElementById("playBtn").textContent = "▶ 播放同步走訪動畫";
-        }
-        document.getElementById("stepSlider").value = currentStep;
-        document.getElementById("stepLabel").textContent = `${currentStep} / ${maxSteps}`;
-        renderMainCanvas();
-      }, speed);
-    }
-
-    function resetAnim(toEnd) {
-      if (playTimer) togglePlay();
-      const maxSteps = data ? Math.max(data.bfs.visited.length, data.dfs.visited.length, 1) : 0;
-      currentStep = toEnd ? maxSteps : 0;
-      document.getElementById("stepSlider").value = currentStep;
-      document.getElementById("stepLabel").textContent = `${currentStep} / ${maxSteps}`;
-      renderMainCanvas();
-    }
-
-    function onSliderChange(val) {
-      if (playTimer) togglePlay();
-      currentStep = Number(val);
-      const maxSteps = data ? Math.max(data.bfs.visited.length, data.dfs.visited.length, 1) : 0;
-      document.getElementById("stepLabel").textContent = `${currentStep} / ${maxSteps}`;
-      renderMainCanvas();
-    }
-
-    function downloadCanvas(id, filename) {
-      const link = document.createElement("a");
-      link.download = filename;
-      link.href = document.getElementById(id).toDataURL("image/png");
-      link.click();
-    }
-
-    // ---- 瀏覽器內建 .txt 解析器（與 plot_results.py / txt_to_js.mjs 完全同步） ----
-    function tokenizeRow(line) {
-      const s = line.trim();
-      if (s.includes(",")) return s.split(",").map(t => t.trim()).filter(Boolean);
-      const parts = s.split(/\s+/);
-      return parts.length > 1 ? parts : [...s];
-    }
-
-    function parseMapTxt(raw) {
-      const cleaned = raw.replace(/^\uFEFF/, "").trim();
-      if (!cleaned) throw new Error("地圖檔案內容是空的。");
-      if (cleaned.startsWith("{")) {
-        const obj = JSON.parse(cleaned);
-        if (!Array.isArray(obj.grid) || !obj.grid.length) throw new Error("JSON 地圖缺少有效的 grid 陣列。");
-        const grid = obj.grid.map(r => r.map(v => (v === 1 || v === "1" || v === "#" ? 1 : 0)));
-        const cols = Math.max(...grid.map(r => r.length));
-        grid.forEach(r => { while (r.length < cols) r.push(1); });
-        return { rows: grid.length, cols, grid, start: obj.start || null, end: obj.end || null };
-      }
-      const lines = cleaned.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("//"));
-      let start = null, end = null, gridLines = [];
-      for (const ln of lines) {
-        const ms = ln.match(/^(?:START|起點)\s*[:=]\s*\(?\s*(\d+)\s*[,\s]\s*(\d+)\s*\)?$/i);
-        const me = ln.match(/^(?:END|GOAL|終點)\s*[:=]\s*\(?\s*(\d+)\s*[,\s]\s*(\d+)\s*\)?$/i);
-        if (ms) { start = [+ms[1], +ms[2]]; continue; }
-        if (me) { end = [+me[1], +me[2]]; continue; }
-        gridLines.push(ln);
-      }
-      let expR = null;
-      if (gridLines.length) {
-        const fp = gridLines[0].split(/\s+/);
-        if (fp.length === 2 && fp.every(p => /^\d+$/.test(p))) { expR = +fp[0]; gridLines = gridLines.slice(1); }
-      }
-      if (gridLines.length) {
-        const se = gridLines[0].split(/\s+/);
-        if (se.length === 4 && se.every(p => /^\d+$/.test(p)) && (expR === null || gridLines.length - 1 === expR)) {
-          start = [+se[0], +se[1]]; end = [+se[2], +se[3]]; gridLines = gridLines.slice(1);
-        }
-      }
-      const grid = gridLines.map((ln, r) => tokenizeRow(ln).map((tok, c) => {
-        const ch = tok[0];
-        if (ch === "1" || ch === "#") return 1;
-        if (ch === "S" || ch === "s" || ch === "2") { start = [r, c]; return 0; }
-        if (ch === "E" || ch === "e" || ch === "G" || ch === "g" || ch === "3") { end = [r, c]; return 0; }
-        return 0;
-      })).filter(r => r.length > 0);
-
-      if (!grid.length) throw new Error("地圖中沒有有效的網格資料。");
-      const cols = Math.max(...grid.map(r => r.length));
-      grid.forEach(r => { while (r.length < cols) r.push(1); });
-
-      // 若未標記起終點，自動補上第一個與最後一個通路格作為防呆
-      if (!start || !end) {
-        const openCells = [];
-        for (let r = 0; r < grid.length; r++) {
-          for (let c = 0; c < cols; c++) {
-            if (grid[r][c] === 0) openCells.push([r, c]);
-          }
-        }
-        if (!start && openCells.length) start = openCells[0];
-        if (!end && openCells.length) end = openCells[openCells.length - 1];
-      }
-      return { rows: grid.length, cols, grid, start, end };
-    }
-
-    function extractPoints(text) {
-      const p1 = [...text.matchAll(/\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)/g)];
-      if (p1.length) return p1.map(m => [+m[1], +m[2]]);
-      const p2 = [...text.matchAll(/(-?\d+)\s*,\s*(-?\d+)/g)];
-      if (p2.length) return p2.map(m => [+m[1], +m[2]]);
-      const nums = [...text.matchAll(/-?\d+/g)].map(m => +m[0]);
-      const pts = [];
-      for (let i = 0; i + 1 < nums.length; i += 2) pts.push([nums[i], nums[i + 1]]);
-      return pts;
-    }
-
-    function parseResultTxt(raw) {
-      const cleaned = raw.replace(/^\uFEFF/, "").trim();
-      const res = {
-        BFS: { visited: [], path: [], visitedCount: null, pathLength: null },
-        DFS: { visited: [], path: [], visitedCount: null, pathLength: null },
-      };
-      let curAlgo = null, curField = null;
-      for (const rawLine of cleaned.split(/\r?\n/)) {
-        const line = rawLine.trim();
-        if (!line || line.startsWith("//")) continue;
-        const sec = line.match(/^[\[\=\-\s]*(BFS|DFS)[\]\=\-\s]*$/i);
-        if (sec) { curAlgo = sec[1].toUpperCase(); curField = null; continue; }
-        const kv = line.match(/^(?:(BFS|DFS)[_\s\-]*)?(VISITED_COUNT|PATH_LENGTH|VISITED|PATH)\s*[:=]\s*(.*)$/i);
-        if (kv) {
-          const a = (kv[1] || curAlgo || "").toUpperCase();
-          const f = kv[2].toUpperCase();
-          const v = kv[3].trim();
-          if (res[a]) {
-            curAlgo = a; curField = f;
-            if (f === "VISITED") res[a].visited.push(...extractPoints(v));
-            else if (f === "PATH") res[a].path.push(...extractPoints(v));
-            else if (f === "VISITED_COUNT") { const m = v.match(/\d+/); if (m) res[a].visitedCount = +m[0]; }
-            else if (f === "PATH_LENGTH") { const m = v.match(/\d+/); if (m) res[a].pathLength = +m[0]; }
-          }
-          continue;
-        }
-        if (curAlgo && (curField === "VISITED" || curField === "PATH")) {
-          const pts = extractPoints(line);
-          if (pts.length) {
-            if (curField === "VISITED") res[curAlgo].visited.push(...pts);
-            else res[curAlgo].path.push(...pts);
-          }
-        }
-      }
-      for (const k of ["BFS", "DFS"]) {
-        if (res[k].visitedCount === null) res[k].visitedCount = res[k].visited.length;
-        if (res[k].pathLength === null) res[k].pathLength = Math.max(0, res[k].path.length - 1);
-      }
-      return { bfs: res.BFS, dfs: res.DFS };
-    }
-
-    function parseSingleAlgoTxt(raw, algoKey) {
-      const r = parseResultTxt(`[${algoKey}]\n${raw}`);
-      return algoKey === "BFS" ? r.bfs : r.dfs;
-    }
-
-    function applyPastedText() {
+    (async function bootstrapPython() {
+      const badge = document.getElementById("pyRuntimeBadge");
+      const banner = document.getElementById("pyLoadingBanner");
       try {
-        stopPlay();
-        const mTxt = document.getElementById("mapText").value.trim();
-        const rTxt = document.getElementById("resText").value.trim();
-        if (mTxt) {
-          const m = parseMapTxt(mTxt);
-          data = { ...(data || {}), ...m };
+        const pyodide = await loadPyodide({
+          indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.8/full/"
+        });
+        const resp = await fetch("./web_visualizer.py", { cache: "no-store" });
+        if (!resp.ok) {
+          throw new Error(`無法載入 web_visualizer.py (HTTP ${resp.status})`);
         }
-        if (rTxt) {
-          const r = parseResultTxt(rTxt);
-          data = { ...(data || {}), bfs: r.bfs, dfs: r.dfs };
-        }
-        currentStep = 999999;
-        renderAll();
+        const pySource = await resp.text();
+        pyodide.FS.writeFile("web_visualizer.py", pySource);
+        await pyodide.runPythonAsync("import web_visualizer\nawait web_visualizer.start_browser_app()");
       } catch (err) {
-        alert("解析 .txt 時發生錯誤：" + err.message);
+        console.error("Pyodide 啟動失敗:", err);
+        badge.className = "py-badge error";
+        badge.textContent = "✗ Python 載入失敗";
+        banner.className = "loading-banner error";
+        banner.innerHTML =
+          `無法啟動瀏覽器端 Python（${err.message}）。` +
+          `若你是在本機直接雙擊 HTML（<code>file://</code>），請改用 GitHub Pages 網址或執行 <code>python -m http.server 8000</code> 後以 <code>http://localhost:8000</code> 開啟。`;
       }
-    }
-
-    function bindFile(inputId, handler) {
-      document.getElementById(inputId).addEventListener("change", (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          try {
-            stopPlay();
-            handler(reader.result);
-          } catch (err) {
-            alert("讀取檔案失敗：" + err.message);
-          }
-        };
-        reader.readAsText(file, "utf-8");
-        e.target.value = "";
-      });
-    }
-
-    function emptyAlgo() {
-      return { visited: [], path: [], visitedCount: 0, pathLength: 0 };
-    }
-
-    bindFile("mapFileInput", (txt) => {
-      document.getElementById("mapText").value = txt;
-      const m = parseMapTxt(txt);
-      data = { ...(data || { bfs: emptyAlgo(), dfs: emptyAlgo() }), ...m };
-      currentStep = 999999;
-      renderAll();
-    });
-    bindFile("resFileInput", (txt) => {
-      document.getElementById("resText").value = txt;
-      const r = parseResultTxt(txt);
-      data = { ...(data || {}), bfs: r.bfs, dfs: r.dfs };
-      currentStep = 999999;
-      renderAll();
-    });
-    bindFile("bfsFileInput", (txt) => {
-      const bfsRes = parseSingleAlgoTxt(txt, "BFS");
-      data = { ...(data || { dfs: emptyAlgo() }), bfs: bfsRes, dfs: data?.dfs || emptyAlgo() };
-      rawBfsBuf = txt;
-      document.getElementById("resText").value = rawDfsBuf ? `[BFS]\n${rawBfsBuf}\n[DFS]\n${rawDfsBuf}` : `[BFS]\n${rawBfsBuf}`;
-      currentStep = 999999;
-      renderAll();
-    });
-    bindFile("dfsFileInput", (txt) => {
-      const dfsRes = parseSingleAlgoTxt(txt, "DFS");
-      data = { ...(data || { bfs: emptyAlgo() }), bfs: data?.bfs || emptyAlgo(), dfs: dfsRes };
-      rawDfsBuf = txt;
-      document.getElementById("resText").value = rawBfsBuf ? `[BFS]\n${rawBfsBuf}\n[DFS]\n${rawDfsBuf}` : `[DFS]\n${rawDfsBuf}`;
-      currentStep = 999999;
-      renderAll();
-    });
-
-    document.getElementById("lengthModeSel").addEventListener("change", renderAll);
-
-    function exportStandaloneHtml() {
-      if (!data || !data.grid || !data.grid.length) {
-        alert("請先載入地圖與 BFS/DFS 結果後，再匯出單檔分享版 HTML！");
-        return;
-      }
-      const cloned = document.documentElement.cloneNode(true);
-      cloned.querySelectorAll('script[src="output/report_data.js"], script[data-embedded-report]').forEach(el => el.remove());
-      const body = cloned.querySelector("body");
-      const firstScript = body.querySelector("script");
-      const injected = document.createElement("script");
-      injected.setAttribute("data-embedded-report", "true");
-      injected.textContent = "window.BFS_DFS_REPORT_DATA = " + JSON.stringify(data).replace(/</g, "\\u003c") + ";";
-      body.insertBefore(injected, firstScript);
-      const htmlStr = "<!DOCTYPE html>\n" + cloned.outerHTML;
-      const blob = new Blob([htmlStr], { type: "text/html;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "bfs_dfs_report_standalone.html";
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    if (data && data.bfs && data.dfs) {
-      currentStep = Math.max(data.bfs.visited.length, data.dfs.visited.length, 1);
-    }
-    renderAll();
+    })();
   </script>
 </body>
 </html>

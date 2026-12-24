@@ -75,10 +75,10 @@ DFS_PATH_LENGTH: 48
 .\run_all.ps1 -MapFile .\map.txt -BfsFile .\bfs_result.txt -DfsFile .\dfs_result.txt -SkipCompile
 ```
 
-### 方法 B：完全免裝 Python，直接用瀏覽器作圖與匯出 PNG
-1. 直接雙擊開啟 `visualizer.html`。
-2. 點右上角/左上角按鈕載入 `map.txt` 與 `result.txt`（或直接貼上內容）。
-3. 支援即時切換「並排路徑圖 / 走訪順序熱力圖」、播放「同步走訪動畫」，並按「⬇ 下載並排路徑圖 PNG」直接存成高解析圖貼進簡報！
+### 方法 B：GitHub Pages 瀏覽器端 Python 視覺化（Pyodide WebAssembly，執行 `web_visualizer.py`）
+1. 開啟 GitHub Pages（`https://markliao9453-pixelneon.github.io/BFSDFSbyMark/`），或在本機專案目錄執行 `python -m http.server 8000` 後開啟 `http://localhost:8000`。
+2. 瀏覽器會透過 **Pyodide (CPython WebAssembly)** 直接載入並執行 [`web_visualizer.py`](web_visualizer.py)，自動載入內建範例並檢核 **Level 2 迷宮條件**（分岔點 ≥ 2、簡單環 ≥ 1、S→E 至少 2 種走法）。
+3. 點上方按鈕載入 C 語言產出的 `map.txt` 與 `result.txt`（或分檔 `BFS.txt`、`DFS.txt`），支援即時切換「**並排路徑圖 / 路線差異疊圖 / 走訪順序熱力圖**」、播放「同步走訪動畫」，並一鍵匯出高解析 PNG 貼進簡報！
 
 ### 方法 C：使用 Python Matplotlib 批次產出 300 DPI 簡報圖（含選配動畫 GIF）
 若已安裝 Python，先裝套件：
