@@ -776,7 +776,7 @@ def plot_comparison_table(
     length_mode: str = "steps",
     dpi: int = 300,
 ) -> None:
-    """【圖 4】對應報告第 8 點：比較總表圖片（可直接貼進簡報）。"""
+    """【圖 4】對應報告第 8 點：比較總表圖片。"""
     unit = "步" if length_mode == "steps" else "格"
     bfs_len = bfs.get_path_length(length_mode)
     dfs_len = dfs.get_path_length(length_mode)
