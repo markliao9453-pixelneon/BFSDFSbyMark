@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 Point = Tuple[int, int]
 
-# 本組正式迷宮地圖（13x13，起點 S=(1,1)、終點 E=(11,11)）與 C 語言 BFS/DFS 輸出結果（直接內建寫死）
+# 本組正式迷宮地圖（13x13，起點 S=(1,1)、終點 E=(11,11)）與 C 語言 BFS/DFS 輸出結果
 HARDCODED_MAP_TXT = """13 13
 1 1 11 11
 1 1 1 1 1 1 1 1 1 1 1 1 1
@@ -346,7 +346,7 @@ def _open_neighbors(map_data: MapData, r: int, c: int) -> List[Point]:
 
 
 def validate_level2_maze(map_data: MapData) -> MazeValidation:
-    """檢查迷宮是否符合規格書 Level 2 三大核心條件。"""
+    """檢查迷宮是否符合 Level 2 三大核心條件。"""
     rows, cols, grid = map_data.rows, map_data.cols, map_data.grid
     branch_points: List[Point] = []
     open_cells: Set[Point] = set()
@@ -673,7 +673,7 @@ class BrowserVisualizerApp:
         self.render_all()
 
     async def auto_load_demo(self) -> None:
-        """立即載入內建寫死的本組正式 13x13 迷宮與 C 語言 BFS/DFS 搜尋結果。"""
+        """載入本組 13x13 迷宮與 C 語言 BFS/DFS 搜尋結果。"""
         if self.map_data is not None:
             return
         self.load_hardcoded_data()
@@ -684,7 +684,7 @@ class BrowserVisualizerApp:
         self.bfs, self.dfs = parse_result_txt(HARDCODED_RESULT_TXT)
         self._el("mapText").value = HARDCODED_MAP_TXT.strip()
         self._el("resText").value = HARDCODED_RESULT_TXT.strip()
-        self.data_source_label = "本組正式資料（13×13 迷宮＋C 語言 BFS/DFS 輸出，已內建寫死）"
+        self.data_source_label = "本組正式資料（13×13 迷宮＋C 語言 BFS/DFS 輸出）"
         self.current_step = self._max_steps()
         self.render_all()
 
@@ -856,7 +856,7 @@ class BrowserVisualizerApp:
 
     def run_python_preview_solver(self) -> None:
         if self.map_data is None:
-            self.window.alert("請先載入地圖（map.txt）或點「載入內建範例」！")
+            self.window.alert("請先載入地圖（map.txt）或點「恢復本組正式資料」！")
             return
         try:
             self.stop_play()
@@ -1387,7 +1387,7 @@ class BrowserVisualizerApp:
         ctx.font = "bold 22px 'Microsoft JhengHei', sans-serif"
         ctx.textAlign = "left"
         ctx.textBaseline = "middle"
-        ctx.fillText("路線差異分析摘要（Python 計算）", px0 + 26, py0 + 42)
+        ctx.fillText("路線差異分析摘要", px0 + 26, py0 + 42)
 
         delta = diff.dfs_len - diff.bfs_len
         delta_txt = (
@@ -1544,7 +1544,7 @@ class BrowserVisualizerApp:
         ctx.font = "bold 25px 'Microsoft JhengHei', sans-serif"
         ctx.textAlign = "center"
         ctx.textBaseline = "alphabetic"
-        ctx.fillText("BFS 與 DFS 實測數據對比（Python 視覺化輸出）", w / 2, 42)
+        ctx.fillText("BFS 與 DFS 實測數據對比", w / 2, 42)
 
         def draw_group(x0: float, title: str, v1: int, v2: int, u: str) -> None:
             gw, gh, gy = 520, 260, 110
@@ -1594,7 +1594,7 @@ class BrowserVisualizerApp:
             self.draw_empty_canvas(
                 "mainCanvas",
                 "尚未載入地圖與搜尋結果",
-                "請點上方「⚡ 載入內建範例」或載入 map.txt 與 result.txt",
+                "請點上方「⚡ 恢復本組正式資料」或載入 map.txt 與 result.txt",
             )
             self.draw_empty_canvas(
                 "barCanvas",

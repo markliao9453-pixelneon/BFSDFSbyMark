@@ -257,7 +257,7 @@
         <div class="btn-group">
           <span style="font-size:13px;color:var(--muted);">長度計算：</span>
           <select id="lengthModeSel" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-family:inherit;">
-            <option value="steps">步數（節點數 - 1，推薦）</option>
+            <option value="steps">步數（節點數 - 1）</option>
             <option value="cells">格數（含起點與終點）</option>
           </select>
           <button id="modePathBtn" class="active">並排路徑圖</button>
@@ -273,7 +273,7 @@
         <span id="statusSource" class="badge badge-info">資料來源：初始化中</span>
       </div>
 
-      <!-- 規格書 A：Level 2 迷宮條件自動檢核 -->
+      <!-- Level 2 迷宮條件自動檢核 -->
       <div id="level2CheckRow" class="status-strip"></div>
 
       <details style="margin-top:12px;">
@@ -294,14 +294,14 @@
       </details>
 
       <details style="margin-top:8px;">
-        <summary>🐍 檢視底層 Python 執行引擎資訊（確認非純 JS）</summary>
+        <summary>🐍 檢視底層 Python 執行引擎資訊</summary>
         <pre id="pyEngineInfo" class="engine-info">等待 Pyodide 載入完成...</pre>
       </details>
     </div>
 
     <!-- 主視覺化卡片（並排路徑 / 差異疊圖 / 熱力圖） -->
     <div class="card">
-      <h2 style="margin:0 0 12px;font-size:17px;">迷宮路徑視覺化與 BFS / DFS 差異比較（Python 繪製）</h2>
+      <h2 style="margin:0 0 12px;font-size:17px;">迷宮路徑視覺化與 BFS / DFS 差異比較</h2>
       <div class="stats-row" id="statsRow"></div>
       <div class="canvas-wrap">
         <canvas id="mainCanvas" width="1600" height="820"></canvas>

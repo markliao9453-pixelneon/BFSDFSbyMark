@@ -3,8 +3,8 @@
 資料結構期末報告：BFS 與 DFS 迷宮搜尋視覺化與比較作圖工具
 
 支援透過 .txt 檔案串接：
-  1) Python 地圖隊友 -> 輸出 map.txt
-  2) C 語言演算法隊友 -> 讀取 map.txt，輸出 result.txt（或分開輸出 bfs_result.txt、dfs_result.txt）
+  1) Python 地圖產生程式 -> 輸出 map.txt
+  2) C 語言演算法程式 -> 讀取 map.txt，輸出 result.txt（或分開輸出 bfs_result.txt、dfs_result.txt）
   3) 本作圖程式 -> 讀取 map.txt + result.txt，自動產出：
        - output/01_paths_side_by_side.png    （第 7 點：兩者路徑並排 + 路徑長度 + 走訪格數）
        - output/02_traversal_heatmap.png     （第 8 點：走訪順序熱力圖）
@@ -228,7 +228,7 @@ def _extract_points(text: str) -> List[Point]:
 
 def _parse_marked_grid_block(lines: Sequence[str], map_data: Optional[MapData]) -> Tuple[List[Point], List[Point]]:
     """
-    若隊友 C 程式是直接印出「標記後的迷宮圖」（例如 * 代表路徑、v 或 . 代表走訪過），
+    若 C 程式直接印出「標記後的迷宮圖」（例如 * 代表路徑、v 或 . 代表走訪過），
     自動將標記格還原為 visited 與 path 座標。
     """
     visited: List[Point] = []
@@ -260,7 +260,7 @@ def parse_result_txt(path: Path, map_data: Optional[MapData] = None) -> Tuple[Al
     """
     解析單一結果檔（同時包含 BFS 與 DFS 的輸出），支援：
       1) JSON 格式：{"bfs": {"visited": [...], "path": [...]}, "dfs": {...}}
-      2) 標準 TXT 格式（推薦給 C 語言隊友）：
+      2) 標準 TXT 格式（C 語言程式輸出）：
            BFS_VISITED: (1,1) (1,2) ...
            BFS_PATH: (1,1) (1,2) ...
            BFS_VISITED_COUNT: 90
@@ -840,7 +840,7 @@ def plot_animation_gif(
     out_path: Path,
     fps: int = 12,
 ) -> None:
-    """【選配圖 5】同步走訪動畫 GIF，適合放進簡報播放。"""
+    """【圖 5】同步走訪動畫 GIF。"""
     max_steps = max(len(bfs.visited), len(dfs.visited), 1)
     # 最多取約 90 幀，避免超大迷宮 GIF 檔案過大
     stride = max(1, max_steps // 90)
